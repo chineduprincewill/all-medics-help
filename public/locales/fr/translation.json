@@ -1,0 +1,13 @@
+{
+  "about": {
+    "hero": {
+      "title": "À propos de MedicsHelp",
+      "subtitle": "Transformer les soins de santé par l'innovation et l'accessibilité"
+    },
+    "mission": {
+      "title": "Notre Mission",
+      "description": "Fournir des solutions de soins de santé accessibles et de haute qualité qui donnent du pouvoir aux prestataires de soins de santé et aux patients, créant un écosystème de soins de santé plus connecté et efficace."
+    }
+    // ... rest of French translations
+  }
+}

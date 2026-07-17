@@ -1,0 +1,13 @@
+{
+  "about": {
+    "hero": {
+      "title": "Sobre MedicsHelp",
+      "subtitle": "Transformando la atención médica a través de la innovación y la accesibilidad"
+    },
+    "mission": {
+      "title": "Nuestra Misión",
+      "description": "Proporcionar soluciones de atención médica accesibles y de alta calidad que empoderen tanto a los proveedores de atención médica como a los pacientes, creando un ecosistema de atención médica más conectado y eficiente."
+    }
+    // ... rest of Spanish translations
+  }
+}

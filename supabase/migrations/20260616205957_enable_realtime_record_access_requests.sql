@@ -1,0 +1,1 @@
+ALTER PUBLICATION supabase_realtime ADD TABLE record_access_requests;

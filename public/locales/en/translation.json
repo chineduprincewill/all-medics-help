@@ -1,0 +1,110 @@
+{
+  "about": {
+    "hero": {
+      "title": "About MedicsHelp",
+      "subtitle": "Transforming Healthcare Through Innovation and Accessibility"
+    },
+    "mission": {
+      "title": "Our Mission",
+      "description": "To provide accessible, high-quality healthcare solutions that empower both healthcare providers and patients, creating a more connected and efficient healthcare ecosystem."
+    },
+    "vision": {
+      "title": "Our Vision",
+      "description": "To be the global leader in digital healthcare solutions, bridging the gap between healthcare providers and patients while setting new standards for quality and accessibility."
+    },
+    "values": {
+      "title": "Our Core Values",
+      "integrity": "Integrity",
+      "integrity_desc": "We maintain the highest standards of professional ethics and transparency.",
+      "collaboration": "Collaboration",
+      "collaboration_desc": "We foster partnerships that drive innovation and improve healthcare delivery.",
+      "excellence": "Excellence",
+      "excellence_desc": "We strive for excellence in everything we do, from technology to patient care."
+    },
+    "team": {
+      "title": "Our Leadership Team",
+      "sarah_bio": "With over 20 years of healthcare experience, Dr. Johnson leads our mission to transform healthcare delivery.",
+      "michael_bio": "Dr. Chen brings extensive expertise in medical technology and innovation to our platform.",
+      "emily_bio": "Dr. Rodriguez leads our research initiatives, ensuring we stay at the forefront of healthcare innovation."
+    },
+    "partnerships": {
+      "title": "Our Global Partnerships"
+    },
+    "quality": {
+      "title": "Quality Assurance",
+      "standards": "Medical Standards",
+      "standards_desc": "We adhere to the highest international medical standards and best practices.",
+      "compliance": "Regulatory Compliance",
+      "compliance_desc": "Our platform meets all relevant healthcare regulations and data protection requirements."
+    }
+  },
+  "contact": {
+    "title": "Contact Us",
+    "subtitle": "Get in touch with our global offices",
+    "search_placeholder": "Search locations...",
+    "select_continent": "Select Continent",
+    "select_country": "Select Country",
+    "select_state": "Select State",
+    "emergency": "Emergency Contact",
+    "form": {
+      "title": "Send us a Message",
+      "name": "Your Name",
+      "email": "Email Address",
+      "subject": "Subject",
+      "message": "Message",
+      "submit": "Send Message"
+    }
+  },
+  "faq": {
+    "title": "Frequently Asked Questions",
+    "subtitle": "Find answers to common questions about our services",
+    "search_placeholder": "Search questions...",
+    "common_questions": "Most Common Questions",
+    "categories": {
+      "all": "All Categories",
+      "general": "General",
+      "appointments": "Appointments",
+      "prescriptions": "Prescriptions",
+      "billing": "Billing",
+      "security": "Security"
+    },
+    "general": {
+      "account": {
+        "question": "How do I create an account?",
+        "answer": "Creating an account is simple. Click the 'Register' button, choose your role, fill in your details, and follow the verification process."
+      }
+    },
+    "appointments": {
+      "booking": {
+        "question": "How do I book an appointment?",
+        "answer": "Log in to your account, navigate to the appointments section, select your preferred healthcare provider, choose an available time slot, and confirm your booking."
+      }
+    },
+    "prescriptions": {
+      "refill": {
+        "question": "How can I request a prescription refill?",
+        "answer": "You can request a refill through your patient portal by selecting the prescription and clicking the 'Request Refill' button. Your healthcare provider will review and approve if appropriate."
+      }
+    },
+    "billing": {
+      "insurance": {
+        "question": "What insurance plans do you accept?",
+        "answer": "We work with most major insurance providers. You can verify coverage by contacting our billing department or checking with your insurance provider directly."
+      }
+    },
+    "security": {
+      "privacy": {
+        "question": "How do you protect my medical information?",
+        "answer": "We use industry-standard encryption and security measures to protect your data. All information is stored securely and accessed only by authorized personnel."
+      }
+    },
+    "submit_question": {
+      "title": "Can't find what you're looking for?",
+      "your_question": "Your Question",
+      "placeholder": "Type your question here...",
+      "name": "Your Name",
+      "email": "Email Address",
+      "submit": "Submit Question"
+    }
+  }
+}

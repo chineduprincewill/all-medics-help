@@ -1,0 +1,877 @@
+create table public.admin_sessions (
+  id uuid not null default gen_random_uuid (),
+  admin_id uuid not null,
+  session_token text not null,
+  expires_at timestamp with time zone not null,
+  created_at timestamp with time zone null default now(),
+  constraint admin_sessions_pkey primary key (id),
+  constraint admin_sessions_session_token_key unique (session_token),
+  constraint admin_sessions_admin_id_fkey foreign KEY (admin_id) references admin_users (id) on delete CASCADE
+) TABLESPACE pg_default;
+
+create index IF not exists idx_admin_sessions_token on public.admin_sessions using btree (session_token) TABLESPACE pg_default;
+
+create index IF not exists idx_admin_sessions_admin_id on public.admin_sessions using btree (admin_id) TABLESPACE pg_default;
+
+create index IF not exists idx_admin_sessions_expires_at on public.admin_sessions using btree (expires_at) TABLESPACE pg_default;
+
+
+create table public.admin_users (
+  id uuid not null default gen_random_uuid (),
+  email text not null,
+  password_hash text not null,
+  role text not null default 'admin'::text,
+  permissions text[] null default array[]::text[],
+  is_active boolean null default true,
+  last_login timestamp with time zone null,
+  failed_login_attempts integer null default 0,
+  locked_until timestamp with time zone null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint admin_users_pkey primary key (id),
+  constraint admin_users_email_key unique (email),
+  constraint admin_users_role_check check (
+    (
+      role = any (
+        array[
+          'super_admin'::text,
+          'platform_admin'::text,
+          'compliance_officer'::text,
+          'moderator'::text,
+          'analyst'::text
+        ]
+      )
+    )
+  )
+) TABLESPACE pg_default;
+
+create index IF not exists idx_admin_users_email on public.admin_users using btree (email) TABLESPACE pg_default;
+
+create index IF not exists idx_admin_users_role on public.admin_users using btree (role) TABLESPACE pg_default;
+
+create table public.appointments (
+  id uuid not null default gen_random_uuid (),
+  patient_id uuid not null,
+  provider_id uuid not null,
+  date date not null,
+  time time without time zone not null,
+  type text not null,
+  status text not null default 'scheduled'::text,
+  notes text null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint appointments_pkey primary key (id),
+  constraint appointments_patient_id_fkey foreign KEY (patient_id) references profiles (id),
+  constraint appointments_provider_id_fkey foreign KEY (provider_id) references profiles (id),
+  constraint appointments_status_check check (
+    (
+      status = any (
+        array[
+          'scheduled'::text,
+          'completed'::text,
+          'cancelled'::text
+        ]
+      )
+    )
+  ),
+  constraint appointments_type_check check (
+    (
+      type = any (
+        array[
+          'General Checkup'::text,
+          'Follow-up'::text,
+          'Consultation'::text,
+          'Emergency'::text,
+          'Specialist'::text
+        ]
+      )
+    )
+  )
+) TABLESPACE pg_default;
+
+create index IF not exists idx_appointments_patient_id on public.appointments using btree (patient_id) TABLESPACE pg_default;
+
+create index IF not exists idx_appointments_patient_provider on public.appointments using btree (patient_id, provider_id) TABLESPACE pg_default;
+
+create index IF not exists idx_appointments_provider_id on public.appointments using btree (provider_id) TABLESPACE pg_default;
+
+create index IF not exists idx_appointments_provider_patient on public.appointments using btree (provider_id, patient_id) TABLESPACE pg_default;
+
+create index IF not exists idx_appointments_relationship on public.appointments using btree (provider_id, patient_id) TABLESPACE pg_default;
+
+create trigger audit_appointments
+after INSERT
+or DELETE
+or
+update on appointments for EACH row
+execute FUNCTION create_audit_log ();
+
+create table public.audit_logs (
+  id uuid not null default gen_random_uuid (),
+  action text not null,
+  entity_type text not null,
+  entity_id uuid not null,
+  user_id uuid not null,
+  user_role text not null,
+  details jsonb not null default '{}'::jsonb,
+  status text not null default 'pending'::text,
+  timestamp timestamp with time zone null default now(),
+  constraint audit_logs_pkey primary key (id),
+  constraint audit_logs_user_id_fkey foreign KEY (user_id) references profiles (id),
+  constraint audit_logs_action_check check (
+    (
+      action = any (
+        array[
+          'create'::text,
+          'update'::text,
+          'delete'::text,
+          'view'::text
+        ]
+      )
+    )
+  ),
+  constraint audit_logs_status_check check (
+    (
+      status = any (
+        array[
+          'pending'::text,
+          'approved'::text,
+          'flagged'::text
+        ]
+      )
+    )
+  )
+) TABLESPACE pg_default;
+
+create index IF not exists idx_audit_logs_user_id on public.audit_logs using btree (user_id) TABLESPACE pg_default;
+
+create index IF not exists idx_audit_logs_user_role on public.audit_logs using btree (user_id, user_role) TABLESPACE pg_default;
+
+create table public.cities (
+  id uuid not null default gen_random_uuid (),
+  name text not null,
+  region_id uuid not null,
+  latitude numeric(10, 8) null,
+  longitude numeric(11, 8) null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint cities_pkey primary key (id),
+  constraint cities_name_region_id_key unique (name, region_id),
+  constraint cities_region_id_fkey foreign KEY (region_id) references regions (id)
+) TABLESPACE pg_default;
+
+create index IF not exists idx_cities_coordinates on public.cities using btree (latitude, longitude) TABLESPACE pg_default;
+
+create index IF not exists idx_cities_region_id on public.cities using btree (region_id) TABLESPACE pg_default;
+
+create table public.continents (
+  id uuid not null default gen_random_uuid (),
+  name text not null,
+  code text not null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint continents_pkey primary key (id),
+  constraint continents_code_key unique (code),
+  constraint continents_name_key unique (name)
+) TABLESPACE pg_default;
+
+create table public.conversations (
+  id uuid not null default gen_random_uuid (),
+  user_id uuid not null,
+  participant_id uuid not null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint conversations_pkey primary key (id),
+  constraint conversations_participant_id_fkey foreign KEY (participant_id) references profiles (id),
+  constraint conversations_user_id_fkey foreign KEY (user_id) references profiles (id),
+  constraint conversations_participants_check check ((user_id <> participant_id))
+) TABLESPACE pg_default;
+
+create index IF not exists idx_conversations_participant_id on public.conversations using btree (participant_id) TABLESPACE pg_default;
+
+create index IF not exists idx_conversations_participants on public.conversations using btree (user_id, participant_id) TABLESPACE pg_default;
+
+create index IF not exists idx_conversations_user_id on public.conversations using btree (user_id) TABLESPACE pg_default;
+
+create table public.countries (
+  id uuid not null default gen_random_uuid (),
+  name text not null,
+  code text not null,
+  continent_id uuid not null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint countries_pkey primary key (id),
+  constraint countries_code_key unique (code),
+  constraint countries_continent_id_fkey foreign KEY (continent_id) references continents (id)
+) TABLESPACE pg_default;
+
+create index IF not exists idx_countries_continent_id on public.countries using btree (continent_id) TABLESPACE pg_default;
+
+create table public.districts (
+  id uuid not null default gen_random_uuid (),
+  name text not null,
+  city_id uuid not null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint districts_pkey primary key (id),
+  constraint districts_name_city_id_key unique (name, city_id),
+  constraint districts_city_id_fkey foreign KEY (city_id) references cities (id)
+) TABLESPACE pg_default;
+
+create index IF not exists idx_districts_city_id on public.districts using btree (city_id) TABLESPACE pg_default;
+
+create table public.emergency_contacts (
+  id uuid not null default gen_random_uuid (),
+  profile_id uuid null,
+  name text not null,
+  relationship text not null,
+  phone_number text not null,
+  email text null,
+  address text null,
+  is_primary boolean null default false,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint emergency_contacts_pkey primary key (id),
+  constraint emergency_contacts_profile_id_fkey foreign KEY (profile_id) references profiles (id) on delete CASCADE
+) TABLESPACE pg_default;
+
+create index IF not exists idx_emergency_contacts_profile_id on public.emergency_contacts using btree (profile_id) TABLESPACE pg_default;
+
+create view public.hmo_subscription_summary as
+select
+  hs.id,
+  hs.customer_id,
+  hs.provider_id,
+  hs.enrollee_number,
+  hs.coverage_expiration_date,
+  hs.subscription_status,
+  hs.is_primary,
+  hs.created_at,
+  hs.updated_at,
+  cp.full_name as customer_name,
+  pp.full_name as provider_name
+from
+  hmo_subscriptions hs
+  left join profiles cp on hs.customer_id = cp.id
+  left join profiles pp on hs.provider_id = pp.id;
+  
+  create table public.hmo_subscriptions (
+  id uuid not null default gen_random_uuid (),
+  customer_id uuid not null,
+  provider_id uuid not null,
+  enrollee_number text not null,
+  coverage_expiration_date date not null,
+  subscription_status text not null default 'pending_verification'::text,
+  is_primary boolean null default false,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  verified_at timestamp with time zone null,
+  verified_by uuid null,
+  constraint hmo_subscriptions_pkey primary key (id),
+  constraint hmo_subscriptions_customer_id_fkey foreign KEY (customer_id) references profiles (id) on delete CASCADE,
+  constraint hmo_subscriptions_provider_id_fkey foreign KEY (provider_id) references profiles (id) on delete CASCADE,
+  constraint hmo_subscriptions_verified_by_fkey foreign KEY (verified_by) references profiles (id),
+  constraint hmo_subscriptions_customer_provider_check check ((customer_id <> provider_id)),
+  constraint hmo_subscriptions_coverage_expiration_check check ((coverage_expiration_date > CURRENT_DATE)),
+  constraint hmo_subscriptions_status_check check (
+    (
+      subscription_status = any (
+        array[
+          'pending_verification'::text,
+          'verified'::text,
+          'disclaimed'::text,
+          'expired'::text
+        ]
+      )
+    )
+  )
+) TABLESPACE pg_default;
+
+create index IF not exists idx_hmo_subscriptions_customer_id on public.hmo_subscriptions using btree (customer_id) TABLESPACE pg_default;
+
+create index IF not exists idx_hmo_subscriptions_provider_id on public.hmo_subscriptions using btree (provider_id) TABLESPACE pg_default;
+
+create index IF not exists idx_hmo_subscriptions_status on public.hmo_subscriptions using btree (subscription_status) TABLESPACE pg_default;
+
+create index IF not exists idx_hmo_subscriptions_expiration on public.hmo_subscriptions using btree (coverage_expiration_date) TABLESPACE pg_default;
+
+create index IF not exists idx_hmo_subscriptions_enrollee_number on public.hmo_subscriptions using btree (enrollee_number) TABLESPACE pg_default;
+
+create trigger audit_hmo_subscriptions
+after INSERT
+or DELETE
+or
+update on hmo_subscriptions for EACH row
+execute FUNCTION create_hmo_audit_log ();
+
+create trigger notify_hmo_provider_trigger
+after INSERT
+or
+update on hmo_subscriptions for EACH row when (
+  new.subscription_status = 'pending_verification'::text
+)
+execute FUNCTION notify_hmo_provider ();
+
+create trigger update_hmo_subscription_timestamp BEFORE
+update on hmo_subscriptions for EACH row
+execute FUNCTION update_hmo_subscription_timestamp ();
+
+create table public.licensing_authorities (
+  id uuid not null default gen_random_uuid (),
+  name text not null,
+  country text not null,
+  website text null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint licensing_authorities_pkey primary key (id),
+  constraint licensing_authorities_name_country_key unique (name, country)
+) TABLESPACE pg_default;
+
+create table public.medical_history (
+  id uuid not null default gen_random_uuid (),
+  patient_id uuid not null,
+  condition text not null,
+  diagnosed_date date not null,
+  status text not null default 'active'::text,
+  notes text null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint medical_history_pkey primary key (id),
+  constraint medical_history_patient_id_fkey foreign KEY (patient_id) references profiles (id),
+  constraint medical_history_status_check check (
+    (
+      status = any (
+        array['active'::text, 'resolved'::text, 'chronic'::text]
+      )
+    )
+  )
+) TABLESPACE pg_default;
+
+create index IF not exists idx_medical_history_patient_id on public.medical_history using btree (patient_id) TABLESPACE pg_default;
+
+create table public.medical_records (
+  id uuid not null default gen_random_uuid (),
+  patient_id uuid not null,
+  provider_id uuid not null,
+  diagnosis text not null,
+  treatment text null,
+  prescription text null,
+  notes text null,
+  date date not null default CURRENT_DATE,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint medical_records_pkey primary key (id),
+  constraint medical_records_patient_id_fkey foreign KEY (patient_id) references profiles (id),
+  constraint medical_records_provider_id_fkey foreign KEY (provider_id) references profiles (id)
+) TABLESPACE pg_default;
+
+create index IF not exists idx_medical_records_patient_id on public.medical_records using btree (patient_id) TABLESPACE pg_default;
+
+create index IF not exists idx_medical_records_provider_id on public.medical_records using btree (provider_id) TABLESPACE pg_default;
+
+create index IF not exists idx_medical_records_provider_patient on public.medical_records using btree (provider_id, patient_id) TABLESPACE pg_default;
+
+create trigger audit_medical_records
+after INSERT
+or DELETE
+or
+update on medical_records for EACH row
+execute FUNCTION create_audit_log ();
+
+create table public.messages (
+  id uuid not null default gen_random_uuid (),
+  conversation_id uuid not null,
+  sender_id uuid not null,
+  receiver_id uuid not null,
+  content text not null,
+  read boolean null default false,
+  created_at timestamp with time zone null default now(),
+  constraint messages_pkey primary key (id),
+  constraint messages_conversation_id_fkey foreign KEY (conversation_id) references conversations (id),
+  constraint messages_receiver_id_fkey foreign KEY (receiver_id) references profiles (id),
+  constraint messages_sender_id_fkey foreign KEY (sender_id) references profiles (id)
+) TABLESPACE pg_default;
+
+create index IF not exists idx_messages_conversation on public.messages using btree (conversation_id, sender_id) TABLESPACE pg_default;
+
+create index IF not exists idx_messages_conversation_id on public.messages using btree (conversation_id) TABLESPACE pg_default;
+
+create index IF not exists idx_messages_receiver_id on public.messages using btree (receiver_id) TABLESPACE pg_default;
+
+create index IF not exists idx_messages_sender_id on public.messages using btree (sender_id) TABLESPACE pg_default;
+
+create trigger update_conversation_timestamp
+after INSERT on messages for EACH row
+execute FUNCTION update_conversation_timestamp ();
+
+create table public.phone_numbers (
+  id uuid not null default gen_random_uuid (),
+  profile_id uuid null,
+  phone_number text not null,
+  type text not null default 'mobile'::text,
+  is_primary boolean null default false,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint phone_numbers_pkey primary key (id),
+  constraint phone_numbers_profile_id_fkey foreign KEY (profile_id) references profiles (id) on delete CASCADE,
+  constraint phone_numbers_type_check check (
+    (
+      type = any (
+        array[
+          'mobile'::text,
+          'home'::text,
+          'work'::text,
+          'fax'::text
+        ]
+      )
+    )
+  )
+) TABLESPACE pg_default;
+
+create index IF not exists idx_phone_numbers_profile_id on public.phone_numbers using btree (profile_id) TABLESPACE pg_default;
+
+create table public.prescriptions (
+  id uuid not null default gen_random_uuid (),
+  patient_id uuid not null,
+  provider_id uuid not null,
+  medication_name text not null,
+  dosage text not null,
+  frequency text not null,
+  duration text null,
+  instructions text null,
+  status text not null default 'active'::text,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  start_date date not null default CURRENT_DATE,
+  end_date date null,
+  refills integer null default 0,
+  refills_remaining integer null default 0,
+  constraint prescriptions_pkey primary key (id),
+  constraint prescriptions_patient_id_fkey foreign KEY (patient_id) references profiles (id),
+  constraint prescriptions_provider_id_fkey foreign KEY (provider_id) references profiles (id),
+  constraint prescriptions_refills_check check ((refills >= 0)),
+  constraint prescriptions_refills_remaining_check check ((refills_remaining >= 0)),
+  constraint prescriptions_status_check check (
+    (
+      status = any (
+        array[
+          'active'::text,
+          'completed'::text,
+          'cancelled'::text
+        ]
+      )
+    )
+  )
+) TABLESPACE pg_default;
+
+create index IF not exists idx_prescriptions_patient_id on public.prescriptions using btree (patient_id) TABLESPACE pg_default;
+
+create index IF not exists idx_prescriptions_provider_id on public.prescriptions using btree (provider_id) TABLESPACE pg_default;
+
+create index IF not exists idx_prescriptions_provider_patient on public.prescriptions using btree (provider_id, patient_id) TABLESPACE pg_default;
+
+create trigger audit_prescriptions
+after INSERT
+or DELETE
+or
+update on prescriptions for EACH row
+execute FUNCTION create_audit_log ();
+
+create table public.product_categories (
+  id uuid not null default gen_random_uuid (),
+  name text not null,
+  description text null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint product_categories_pkey primary key (id),
+  constraint product_categories_name_key unique (name)
+) TABLESPACE pg_default;
+
+create trigger update_product_categories_timestamp BEFORE
+update on product_categories for EACH row
+execute FUNCTION update_updated_at_column ();
+
+create table public.product_images (
+  id uuid not null default gen_random_uuid (),
+  product_id uuid null,
+  url text not null,
+  is_primary boolean null default false,
+  created_at timestamp with time zone null default now(),
+  constraint product_images_pkey primary key (id),
+  constraint product_images_product_id_fkey foreign KEY (product_id) references products (id) on delete CASCADE,
+  constraint one_primary_image_per_product EXCLUDE using btree (
+    product_id
+    with
+      =
+  )
+  where
+    ((is_primary = true))
+) TABLESPACE pg_default;
+
+create table public.product_inventory (
+  id uuid not null default gen_random_uuid (),
+  product_id uuid null,
+  quantity integer not null default 0,
+  low_stock_threshold integer not null default 5,
+  last_restock_date timestamp with time zone null default now(),
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint product_inventory_pkey primary key (id),
+  constraint product_inventory_product_id_fkey foreign KEY (product_id) references products (id) on delete CASCADE,
+  constraint quantity_non_negative check ((quantity >= 0)),
+  constraint threshold_positive check ((low_stock_threshold > 0))
+) TABLESPACE pg_default;
+
+create index IF not exists idx_product_inventory_product_id on public.product_inventory using btree (product_id) TABLESPACE pg_default;
+
+create trigger log_inventory_changes
+after INSERT
+or DELETE
+or
+update on product_inventory for EACH row
+execute FUNCTION log_inventory_change ();
+
+create trigger update_product_inventory_timestamp BEFORE
+update on product_inventory for EACH row
+execute FUNCTION update_updated_at_column ();
+
+create trigger update_stock_status
+after INSERT
+or
+update on product_inventory for EACH row
+execute FUNCTION update_product_stock_status ();
+
+create table public.product_tags (
+  id uuid not null default gen_random_uuid (),
+  name text not null,
+  usage_count integer null default 0,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint product_tags_pkey primary key (id),
+  constraint product_tags_name_key unique (name)
+) TABLESPACE pg_default;
+
+create table public.products (
+  id uuid not null default gen_random_uuid (),
+  name text not null,
+  description text null,
+  price numeric not null,
+  category text not null,
+  image_url text null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  sku text null,
+  brand text null,
+  is_featured boolean null default false,
+  is_published boolean null default true,
+  stock_status text null default 'in_stock'::text,
+  provider_id uuid null,
+  dosage_form text null,
+  country_manufactured text null,
+  manufacturer text null,
+  manufacturer_address text null,
+  distributor text null,
+  distributor_address text null,
+  registration_number text null,
+  lot_number text null,
+  expiry_date date null,
+  continent text null,
+  country text null,
+  state text null,
+  city text null,
+  region text null,
+  district text null,
+  latitude numeric(10, 8) null,
+  longitude numeric(11, 8) null,
+  constraint products_pkey primary key (id),
+  constraint products_sku_key unique (sku),
+  constraint products_provider_id_fkey foreign KEY (provider_id) references profiles (id),
+  constraint products_dosage_form_check check (
+    (
+      dosage_form = any (
+        array[
+          'Tablet'::text,
+          'Capsule'::text,
+          'Liquid'::text,
+          'Injection'::text,
+          'Cream'::text,
+          'Ointment'::text,
+          'Gel'::text,
+          'Powder'::text,
+          'Spray'::text,
+          'Patch'::text,
+          'Other'::text
+        ]
+      )
+    )
+  ),
+  constraint products_price_check check ((price >= (0)::numeric)),
+  constraint products_stock_status_check check (
+    (
+      stock_status = any (
+        array[
+          'in_stock'::text,
+          'low_stock'::text,
+          'out_of_stock'::text
+        ]
+      )
+    )
+  )
+) TABLESPACE pg_default;
+
+create index IF not exists products_city_idx on public.products using btree (city) TABLESPACE pg_default;
+
+create index IF not exists products_continent_idx on public.products using btree (continent) TABLESPACE pg_default;
+
+create index IF not exists products_country_idx on public.products using btree (country) TABLESPACE pg_default;
+
+create index IF not exists products_expiry_date_idx on public.products using btree (expiry_date) TABLESPACE pg_default;
+
+create index IF not exists products_location_coords_idx on public.products using btree (latitude, longitude) TABLESPACE pg_default;
+
+create index IF not exists products_location_hierarchy_idx on public.products using btree (continent, country, state, region, city, district) TABLESPACE pg_default;
+
+create index IF not exists products_lot_number_idx on public.products using btree (lot_number) TABLESPACE pg_default;
+
+create index IF not exists products_provider_id_idx on public.products using btree (provider_id) TABLESPACE pg_default;
+
+create index IF not exists products_region_idx on public.products using btree (region) TABLESPACE pg_default;
+
+create index IF not exists products_registration_number_idx on public.products using btree (registration_number) TABLESPACE pg_default;
+
+create index IF not exists products_state_idx on public.products using btree (state) TABLESPACE pg_default;
+
+create trigger update_products_timestamp BEFORE
+update on products for EACH row
+execute FUNCTION update_updated_at_column ();
+
+create table public.profiles (
+  id uuid not null,
+  role text not null,
+  full_name text null,
+  avatar_url text null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  terms_accepted boolean not null default false,
+  terms_accepted_at timestamp with time zone null,
+  first_name text null,
+  last_name text null,
+  email_verified boolean null default false,
+  account_status text null default 'active'::text,
+  last_login timestamp with time zone null,
+  login_count integer null default 0,
+  phone_number text null,
+  date_of_birth date null,
+  gender text null,
+  address text null,
+  emergency_contact jsonb null default '{}'::jsonb,
+  specialization text null,
+  license_number text null,
+  verified_at timestamp with time zone null,
+  verification_status text null default 'pending'::text,
+  profile_completion_percentage integer null default 0,
+  profile_completion_dont_show boolean null default false,
+  profile_completion_reminder_dismissed_at timestamp with time zone null,
+  street_address text null,
+  continent_id uuid null,
+  country_id uuid null,
+  state_id uuid null,
+  region_id uuid null,
+  city_id uuid null,
+  district_id uuid null,
+  latitude numeric(10, 8) null,
+  longitude numeric(11, 8) null,
+  specialization_id uuid null,
+  sub_specialty text null,
+  name_tags text[] null,
+  licensing_authority_id uuid null,
+  registration_date date null,
+  registration_number text null,
+  license_expiration_date date null,
+  license_image_url text null,
+  entity_type text null,
+  website text null,
+  professional_email text null,
+  official_email text null,
+  acronym text null,
+  establishment_act_title text null,
+  establishment_act_pdf_url text null,
+  provider_categories text[] null,
+  hmo_information jsonb null default '{}'::jsonb,
+  billing_information jsonb null default '{}'::jsonb,
+  constraint profiles_pkey primary key (id),
+  constraint profiles_district_id_fkey foreign KEY (district_id) references districts (id),
+  constraint profiles_id_fkey foreign KEY (id) references auth.users (id) on delete CASCADE,
+  constraint profiles_licensing_authority_id_fkey foreign KEY (licensing_authority_id) references licensing_authorities (id),
+  constraint profiles_region_id_fkey foreign KEY (region_id) references regions (id),
+  constraint profiles_city_id_fkey foreign KEY (city_id) references cities (id),
+  constraint profiles_specialization_id_fkey foreign KEY (specialization_id) references specializations (id),
+  constraint profiles_state_id_fkey foreign KEY (state_id) references states (id),
+  constraint profiles_country_id_fkey foreign KEY (country_id) references countries (id),
+  constraint profiles_continent_id_fkey foreign KEY (continent_id) references continents (id),
+  constraint verification_status_check check (
+    (
+      verification_status = any (
+        array[
+          'pending'::text,
+          'verified'::text,
+          'rejected'::text
+        ]
+      )
+    )
+  ),
+  constraint first_name_check check ((first_name ~ '^[A-Za-z\-\s]+$'::text)),
+  constraint first_name_length check ((length(first_name) <= 250)),
+  constraint full_name_length check ((length(full_name) <= 250)),
+  constraint gender_check check (
+    (
+      gender = any (
+        array[
+          'male'::text,
+          'female'::text,
+          'other'::text,
+          'prefer_not_to_say'::text
+        ]
+      )
+    )
+  ),
+  constraint last_name_check check (
+    (
+      (role <> 'customer'::text)
+      or (
+        (last_name is not null)
+        and (
+          length(
+            TRIM(
+              both
+              from
+                last_name
+            )
+          ) > 1
+        )
+        and (last_name ~ '^[A-Za-z\-\s]+$'::text)
+      )
+    )
+  ),
+  constraint last_name_length check ((length(last_name) <= 250)),
+  constraint profiles_account_status_check check (
+    (
+      account_status = any (
+        array[
+          'active'::text,
+          'suspended'::text,
+          'deactivated'::text
+        ]
+      )
+    )
+  ),
+  constraint profiles_role_check check (
+    (
+      role = any (
+        array[
+          'customer'::text,
+          'healthcare'::text,
+          'regulator'::text,
+          'admin'::text
+        ]
+      )
+    )
+  ),
+  constraint account_status_check check (
+    (
+      account_status = any (
+        array[
+          'active'::text,
+          'suspended'::text,
+          'deactivated'::text
+        ]
+      )
+    )
+  )
+) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_account_status on public.profiles using btree (account_status) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_email_verified on public.profiles using btree (email_verified) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_first_name on public.profiles using btree (first_name) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_last_login on public.profiles using btree (last_login) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_last_name on public.profiles using btree (last_name) TABLESPACE pg_default
+where
+  (role = 'customer'::text);
+
+create index IF not exists idx_profiles_license_number on public.profiles using btree (license_number) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_licensing_authority_id on public.profiles using btree (licensing_authority_id) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_location on public.profiles using btree (
+  continent_id,
+  country_id,
+  state_id,
+  region_id,
+  city_id,
+  district_id
+) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_role on public.profiles using btree (role) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_role_lookup on public.profiles using btree (role) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_specialization on public.profiles using btree (specialization) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_specialization_id on public.profiles using btree (specialization_id) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_terms_accepted on public.profiles using btree (terms_accepted) TABLESPACE pg_default;
+
+create index IF not exists idx_profiles_verification_status on public.profiles using btree (verification_status) TABLESPACE pg_default;
+
+create index IF not exists profiles_last_name_idx on public.profiles using btree (last_name) TABLESPACE pg_default;
+
+create trigger update_profile_completion_percentage BEFORE INSERT
+or
+update on profiles for EACH row
+execute FUNCTION calculate_profile_completion_percentage ();
+
+create trigger validate_emergency_contact_trigger BEFORE INSERT
+or
+update on profiles for EACH row
+execute FUNCTION validate_emergency_contact ();
+
+create table public.regions (
+  id uuid not null default gen_random_uuid (),
+  name text not null,
+  state_id uuid not null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint regions_pkey primary key (id),
+  constraint regions_name_state_id_key unique (name, state_id),
+  constraint regions_state_id_fkey foreign KEY (state_id) references states (id)
+) TABLESPACE pg_default;
+
+create index IF not exists idx_regions_state_id on public.regions using btree (state_id) TABLESPACE pg_default;
+
+create table public.specializations (
+  id uuid not null default gen_random_uuid (),
+  name text not null,
+  description text null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint specializations_pkey primary key (id)
+) TABLESPACE pg_default;
+
+create table public.states (
+  id uuid not null default gen_random_uuid (),
+  name text not null,
+  code text null,
+  country_id uuid not null,
+  created_at timestamp with time zone null default now(),
+  updated_at timestamp with time zone null default now(),
+  constraint states_pkey primary key (id),
+  constraint states_name_country_id_key unique (name, country_id),
+  constraint states_country_id_fkey foreign KEY (country_id) references countries (id)
+) TABLESPACE pg_default;
+
+create index IF not exists idx_states_country_id on public.states using btree (country_id) TABLESPACE pg_default;
+
